@@ -305,6 +305,7 @@
       font-size: clamp(28px, min(4.6vw, 8.5dvh), 66px);
       font-weight: 950;
       letter-spacing: -0.035em;
+      text-wrap: balance;
     }
     @media (prefers-reduced-motion: no-preference) {
       .dish[data-mixed="true"] .result { animation: appear 230ms ease-out; }
@@ -350,6 +351,10 @@
         --gap: clamp(6px, 1.3vw, 11px);
       }
       .game { --tile-height: clamp(49px, 21.5dvh, 110px); }
+      .dish[data-mixed="true"] .result {
+        font-size: clamp(22px, min(4.6vw, 7dvh), 38px);
+        padding-block: 2px;
+      }
       .mixer { --panel-pad: clamp(7px, 1.25vw, 15px); grid-template-rows: auto minmax(58px, 1fr) auto; }
     }
     @media (orientation: landscape) and (max-height: 300px) {
@@ -514,17 +519,28 @@
       else if (high === green) hue = 2 + (blue - red) / chroma;
       else hue = 4 + (red - green) / chroma;
       hue = (hue * 60 + 360) % 360;
+      const saturation = chroma / (255 * (1 - Math.abs(2 * lightness - 1)));
 
+      // Pale reds are pink. Muted reds and oranges can read as shades of brown.
       if (hue < 15 || hue >= 330) {
-        const isPink = lightness > 0.66 || (hue >= 330 && hue < 350);
-        return isPink ? 'Pink' : 'Red';
+        if (lightness > 0.66) return 'Pink';
+        if (saturation < 0.43 && (hue >= 350 || hue < 15)) {
+          return lightness >= 0.50 ? 'Rosy brown' : 'Brown';
+        }
+        return hue >= 330 && hue < 350 ? 'Pink' : 'Red';
       }
-      if (hue < 46) return lightness < 0.49 ? 'Brown' : 'Orange';
+      if (hue < 46) {
+        if (lightness < 0.49) return 'Brown';
+        if (lightness < 0.73 && saturation < 0.46) {
+          return lightness >= 0.55 ? 'Light brown' : 'Brown';
+        }
+        return 'Orange';
+      }
       if (hue < 68) return lightness < 0.43 ? 'Brown' : 'Yellow';
       if (hue < 166) return 'Green';
       if (hue < 197) return 'Teal';
-      if (hue < 245) return 'Blue';
-      if (hue < 265) return lightness < 0.48 ? 'Indigo' : 'Blue';
+      if (hue < 244) return 'Blue';
+      if (hue < 257) return lightness < 0.54 ? 'Indigo' : 'Blue';
       return 'Purple';
     }
 
@@ -585,7 +601,7 @@
 
     mix.addEventListener('click', () => {
       if (selected.size < 2) return;
-      const rgb = paintMix([...selected]);
+      const rgb = paintMix([...selected]).map(Math.round);
       dish.style.setProperty('--result', rgbString(rgb));
       dish.style.setProperty('--result-label', labelColour(rgb));
       dish.dataset.mixed = 'true';
